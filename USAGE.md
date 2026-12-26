@@ -1,0 +1,22 @@
+# Using Matchbook
+
+Needs Python 3.10 or newer and nothing else.
+
+```sh
+pip install git+https://github.com/Arax7X/matchbook
+matchbook bank.csv ledger.csv --days 3
+```
+
+Both files need `date` (YYYY-MM-DD), `amount` and `reference` columns; other names can be
+given with `--date-column`, `--amount-column` and `--reference-column`. Use `--decimal ,`
+for amounts such as `1.234,56`. Exit code 1 means something is still open.
+
+Rules, in order: same reference and amount; one payment equal to all entries with its
+reference; the only entry with that amount. All within the date window, and never between
+two different references.
+
+## Development
+
+```sh
+python -m unittest discover -s tests
+```
