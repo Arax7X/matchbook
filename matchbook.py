@@ -6,11 +6,13 @@ import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
+from xml.parsers import expat
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 
 def parse_amount(text: str, decimal: str = ".") -> Decimal:
@@ -58,6 +60,116 @@ def read(path, date_column="date", amount_column="amount",
             except ValueError as error:
                 raise ValueError(f"{path}, line {line}: {error}") from None
     return rows
+
+
+def is_xml(path) -> bool:
+    with open(path, "rb") as handle:
+        start = handle.read(200)
+    return start.lstrip(b"\xef\xbb\xbf\xff\xfe\x00 \t\r\n").startswith(b"<")
+
+
+def _parse_xml(data: bytes):
+    def refuse(*_):
+        raise ValueError("a DOCTYPE is not allowed in a bank statement")
+
+    checker = expat.ParserCreate()
+    checker.StartDoctypeDeclHandler = refuse
+    try:
+        checker.Parse(data, True)
+        root = ET.fromstring(data)
+    except (expat.ExpatError, ET.ParseError, LookupError) as error:
+        raise ValueError(f"not readable XML: {error}") from None
+    for element in root.iter():
+        element.tag = element.tag.rpartition("}")[2]
+    return root
+
+
+def _text(element, *paths) -> str:
+    for path in paths:
+        value = (element.findtext(path) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _camt_reference(entry):
+    """Return (reference, free text) for one booked entry."""
+    details = entry.findall("NtryDtls/TxDtls")
+    references, texts = set(), []
+    for detail in details:
+        reference = _text(detail, "RmtInf/Strd/CdtrRefInf/Ref", "Refs/EndToEndId")
+        references.add("" if reference.upper() == "NOTPROVIDED" else reference)
+        texts += [(t.text or "").strip() for t in detail.findall("RmtInf/Ustrd")]
+    # A batch whose payments disagree has no single reference.
+    reference = references.pop() if len(references) == 1 else ""
+    return reference, " ".join(t for t in texts if t) if len(details) == 1 else ""
+
+
+def read_camt(path):
+    """Booked entries of a camt.053 statement: money in is positive."""
+    with open(path, "rb") as handle:
+        data = handle.read()
+    try:
+        root = _parse_xml(data)
+        statements = root.findall("BkToCstmrStmt/Stmt")
+        if not statements:
+            raise ValueError("this XML is not a camt.053 statement")
+        accounts = {_text(s, "Acct/Id/IBAN", "Acct/Id/Othr/Id") for s in statements}
+        if len(accounts) > 1:
+            raise ValueError("the file holds more than one account; split it first")
+        rows, currencies, skipped = [], set(), 0
+        entries = [e for s in statements for e in s.findall("Ntry")]
+        for number, entry in enumerate(entries, 1):
+            status = _text(entry, "Sts/Cd", "Sts")
+            if status in ("PDNG", "INFO", "FUTR"):
+                skipped += 1
+                continue
+            if status != "BOOK":
+                raise ValueError(f"entry {number}: unknown status {status!r}")
+            direction = _text(entry, "CdtDbtInd")
+            if direction not in ("CRDT", "DBIT"):
+                raise ValueError(f"entry {number}: CdtDbtInd must be CRDT or DBIT")
+            amount = _text(entry, "Amt")
+            if not re.fullmatch(r"[0-9]+(\.[0-9]+)?", amount):
+                raise ValueError(f"entry {number}: not an amount: {amount!r}")
+            booked = _text(entry, "BookgDt/Dt", "BookgDt/DtTm")
+            try:
+                booked = date.fromisoformat(booked[:10])
+            except ValueError:
+                raise ValueError(f"entry {number}: no usable booking date") from None
+            currencies.add(entry.find("Amt").get("Ccy"))
+            reference, text = _camt_reference(entry)
+            rows.append({"line": number, "unit": "entry", "date": booked,
+                         "amount": Decimal(amount) * (1 if direction == "CRDT" else -1),
+                         "reference": reference, "text": text})
+        if len(currencies) > 1:
+            raise ValueError("the file holds more than one currency; split it first")
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from None
+    if skipped:
+        print(f"matchbook: left out {skipped} entry(ies) that are not booked yet", file=sys.stderr)
+    return rows
+
+
+def use_text(bank, ledger):
+    """Take a reference from the payment text when exactly one ledger reference is in it.
+
+    Text naming none or several stays as the reference, so nothing is matched
+    against it on amount alone.
+    """
+    known = {}
+    for row in ledger:
+        raw = row["reference"]
+        if len(_reference(raw)) >= 4 and re.search(r"[0-9]", raw):
+            known[_reference(raw)] = raw
+    for row in bank:
+        text = row.get("text")
+        if row["reference"] or not text:
+            continue
+        found = [key for key, raw in known.items() if re.search(
+            rf"(?<![A-Za-z0-9])(?<![A-Za-z0-9][-/.]){re.escape(raw)}(?![-/.]?[A-Za-z0-9])",
+            text, re.IGNORECASE)]
+        row["reference"] = known[found[0]] if len(found) == 1 else text
 
 
 def match(bank, ledger, days: int = 3):
@@ -120,7 +232,7 @@ def match(bank, ledger, days: int = 3):
 
 
 def _show(row):
-    return f"line {row['line']}: {row['date']} {row['amount']} {row['reference']}".rstrip()
+    return f"{row.get('unit', 'line')} {row['line']}: {row['date']} {row['amount']} {row['reference']}".rstrip()
 
 
 def _cell(text: str) -> str:
@@ -141,7 +253,7 @@ def write_open(path, bank, ledger):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="matchbook", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
-    parser.add_argument("bank", help="bank statement CSV")
+    parser.add_argument("bank", help="bank statement: CSV or camt.053 XML")
     parser.add_argument("ledger", help="ledger CSV")
     parser.add_argument("--days", type=int, default=3, help="allowed date difference")
     parser.add_argument("--decimal", choices=[".", ","], default=".")
@@ -155,8 +267,13 @@ def main(argv=None):
         parser.error("--days cannot be negative")
     columns = (args.date_column, args.amount_column, args.reference_column, args.decimal)
     try:
-        matches, bank, ledger = match(
-            read(args.bank, *columns), read(args.ledger, *columns), args.days)
+        entries = read(args.ledger, *columns)
+        if is_xml(args.bank):
+            statement = read_camt(args.bank)
+            use_text(statement, entries)
+        else:
+            statement = read(args.bank, *columns)
+        matches, bank, ledger = match(statement, entries, args.days)
         if args.open_csv:
             if any(os.path.exists(args.open_csv) and os.path.samefile(args.open_csv, source)
                    for source in (args.bank, args.ledger)):

@@ -7,7 +7,14 @@ pip install git+https://github.com/Arax7X/matchbook
 matchbook bank.csv ledger.csv --days 3
 ```
 
-Both files need `date` (YYYY-MM-DD), `amount` and `reference` columns; other names can be
+The bank statement can also be a camt.053 XML file (`matchbook statement.xml ledger.csv`).
+Only booked entries are read; money in is positive and money out negative, so the ledger
+must use the same signs. A batch stays one entry, and a file with several accounts or
+currencies is refused. When a payment has no structured or end-to-end reference, one is
+taken from its text only if exactly one ledger reference appears there. In the output,
+"entry 3" is the third entry in the statement.
+
+A CSV file needs `date` (YYYY-MM-DD), `amount` and `reference` columns; other names can be
 given with `--date-column`, `--amount-column` and `--reference-column`. Use `--decimal ,`
 for amounts such as `1.234,56`. Exit code 1 means something is still open.
 `--open-csv open.csv` saves the open entries for whoever has to chase them.

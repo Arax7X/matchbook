@@ -14,6 +14,81 @@ def row(line, amount, reference="", day=1):
             "reference": reference}
 
 
+def camt(*entries, extra=""):
+    return ('<?xml version="1.0" encoding="UTF-8"?>' + extra +
+            '<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt>'
+            '<Stmt><Acct><Id><IBAN>NL00TEST</IBAN></Id></Acct>' + "".join(entries) +
+            '</Stmt></BkToCstmrStmt></Document>')
+
+
+def entry(amount, direction="CRDT", status="<Cd>BOOK</Cd>", text="", end_to_end="NOTPROVIDED",
+          currency="EUR"):
+    return (f'<Ntry><Amt Ccy="{currency}">{amount}</Amt><CdtDbtInd>{direction}</CdtDbtInd>'
+            f'<Sts>{status}</Sts><BookgDt><Dt>2026-01-01</Dt></BookgDt><NtryDtls><TxDtls>'
+            f'<Refs><EndToEndId>{end_to_end}</EndToEndId></Refs>'
+            f'<RmtInf><Ustrd>{text}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>')
+
+
+def statement(folder, content):
+    path = Path(folder) / "s.xml"
+    path.write_text(content, encoding="utf-8")
+    return path
+
+
+class Camt(unittest.TestCase):
+    def read(self, content):
+        with tempfile.TemporaryDirectory() as folder:
+            return matchbook.read_camt(statement(folder, content))
+
+    def test_signs_status_and_references(self):
+        rows = self.read(camt(entry("10.50"), entry("3", "DBIT", "BOOK", end_to_end="A-1"),
+                              entry("9", status="<Cd>PDNG</Cd>")))
+        self.assertEqual([(r["amount"], r["reference"]) for r in rows],
+                         [(Decimal("10.50"), ""), (Decimal("-3"), "A-1")])
+
+    def test_reference_is_taken_from_text_only_when_one_fits(self):
+        ledger = [row(2, "10", "INV-1001"), row(3, "10", "INV-1002"), row(4, "10", "INV-100")]
+        bank = self.read(camt(entry("10", text="Payment inv-1001, thanks"),
+                              entry("10", text="INV-1001 and INV-1002"),
+                              entry("10", text="INV-100-2"),
+                              entry("10", text="INV-9999")))
+        matchbook.use_text(bank, ledger)
+        self.assertEqual([r["reference"] for r in bank],
+                         ["INV-1001", "INV-1001 and INV-1002", "INV-100-2", "INV-9999"])
+
+    def test_text_naming_another_invoice_stays_open(self):
+        bank = self.read(camt(entry("10", text="INV-9999")))
+        ledger = [row(2, "10", "INV-1001")]
+        matchbook.use_text(bank, ledger)
+        self.assertEqual(matchbook.match(bank, ledger)[0], [])
+
+    def test_batch_with_different_references_has_none(self):
+        two = entry("10", end_to_end="A").replace(
+            "</NtryDtls>", "<TxDtls><Refs><EndToEndId>B</EndToEndId></Refs></TxDtls></NtryDtls>")
+        self.assertEqual(self.read(camt(two))[0]["reference"], "")
+
+    def test_refused_files(self):
+        other = "</Stmt><Stmt><Acct><Id><IBAN>NL99OTHER</IBAN></Id></Acct></Stmt>"
+        for content, message in (
+                (camt(entry("1"), entry("1", currency="USD")), "currency"),
+                (camt(entry("1")).replace("</Stmt>", other), "account"),
+                (camt(entry("1,00")), "not an amount"),
+                (camt(entry("1", "XXXX")), "CdtDbtInd"),
+                (camt(entry("1"), extra='<!DOCTYPE d [<!ENTITY a "b">]>'), "DOCTYPE"),
+                ("<Document><CstmrCdtTrfInitn/></Document>", "not a camt.053"),
+                ("<Document>", "not readable XML"),
+                ('<?xml version="1.0" encoding="nope"?><a/>', "not readable XML")):
+            with self.subTest(message), self.assertRaisesRegex(ValueError, message):
+                self.read(content)
+
+    def test_command_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            xml = statement(folder, camt(entry("10", text="INV-1001")))
+            ledger = Path(folder) / "l.csv"
+            ledger.write_text("date,amount,reference\n2026-01-01,10.00,INV-1001\n", encoding="utf-8")
+            self.assertEqual(matchbook.main([str(xml), str(ledger)]), 0)
+
+
 class Matchbook(unittest.TestCase):
     def test_example(self):
         matches, bank, ledger = matchbook.match(

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+<BkToCstmrStmt>
+<Stmt>
+<Acct>
+<Id>
+<IBAN>NL91ABNA0417164300</IBAN>
+</Id>
+</Acct>
+<Ntry>
+<Amt Ccy="EUR">250.00</Amt>
+<CdtDbtInd>CRDT</CdtDbtInd>
+<Sts>
+<Cd>BOOK</Cd>
+</Sts>
+<BookgDt>
+<Dt>2026-01-01</Dt>
+</BookgDt>
+<NtryDtls>
+<TxDtls>
+<Refs>
+<EndToEndId>NOTPROVIDED</EndToEndId>
+</Refs>
+<RmtInf>
+<Ustrd>Payment INV-1001</Ustrd>
+</RmtInf>
+</TxDtls>
+</NtryDtls>
+</Ntry>
+<Ntry>
+<Amt Ccy="EUR">99.95</Amt>
+<CdtDbtInd>DBIT</CdtDbtInd>
+<Sts>
+<Cd>BOOK</Cd>
+</Sts>
+<BookgDt>
+<Dt>2026-01-01</Dt>
+</BookgDt>
+<NtryDtls>
+<TxDtls>
+<Refs>
+<EndToEndId>SUP-7</EndToEndId>
+</Refs>
+<RmtInf>
+<Ustrd>
+</Ustrd>
+</RmtInf>
+</TxDtls>
+</NtryDtls>
+</Ntry>
+<Ntry>
+<Amt Ccy="EUR">40.00</Amt>
+<CdtDbtInd>CRDT</CdtDbtInd>
+<Sts>
+<Cd>BOOK</Cd>
+</Sts>
+<BookgDt>
+<Dt>2026-01-01</Dt>
+</BookgDt>
+<NtryDtls>
+<TxDtls>
+<Refs>
+<EndToEndId>NOTPROVIDED</EndToEndId>
+</Refs>
+<RmtInf>
+<Ustrd>see attached</Ustrd>
+</RmtInf>
+</TxDtls>
+</NtryDtls>
+</Ntry>
+</Stmt>
+</BkToCstmrStmt>
+</Document>

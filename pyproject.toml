@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "matchbook"
-version = "0.2.0"
-description = "Match bank statement lines to ledger entries from two CSV files"
+version = "0.3.0"
+description = "Match bank statement lines to ledger entries from a CSV or camt.053 bank statement"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
