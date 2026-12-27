@@ -180,6 +180,17 @@ class Tolerance(unittest.TestCase):
         self.assertEqual(len(open_bank), 1)
         self.assertEqual(matchbook.match(bank, ledger)[0], [])
 
+class Summary(unittest.TestCase):
+    def test_only_totals_are_printed(self):
+        import contextlib, io, tempfile, matchbook
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.csv"
+            path.write_text("date,amount,reference\n2026-01-02,5.00,INV1\n")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                matchbook.main([str(path), str(path), "--summary"])
+            self.assertEqual(out.getvalue(), "1 matched, 0 open in bank, 0 open in ledger\n")
+
 
 if __name__ == "__main__":
     unittest.main()

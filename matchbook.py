@@ -291,6 +291,7 @@ def main(argv=None):
     parser.add_argument("--amount-column", default="amount")
     parser.add_argument("--reference-column", default="reference")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--summary", action="store_true", help="print counts and totals only")
     parser.add_argument("--tolerance", type=Decimal, default=Decimal(0),
                         help="accept this much difference when the reference matches")
     parser.add_argument("--open-csv", metavar="FILE", help="also write the open entries here")
@@ -327,12 +328,12 @@ def main(argv=None):
         print(json.dumps({"matches": matches, "unmatched_bank": bank,
                           "unmatched_ledger": ledger}, indent=2, default=str))
     else:
-        for m in matches:
+        for m in [] if args.summary else matches:
             entries = ", ".join(str(r["line"]) for r in m["ledger"])
             print(f"matched  bank {m['bank']['line']} = ledger {entries}  ({m['rule']})")
-        for row in bank:
+        for row in [] if args.summary else bank:
             print(f"open in bank    {_show(row)}")
-        for row in ledger:
+        for row in [] if args.summary else ledger:
             print(f"open in ledger  {_show(row)}")
         print(f"{len(matches)} matched, {len(bank)} open in bank, {len(ledger)} open in ledger")
         if bank or ledger:
