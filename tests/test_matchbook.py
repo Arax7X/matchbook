@@ -171,6 +171,15 @@ class Matched(unittest.TestCase):
                 matchbook.main([str(bank), str(bank), "--matched-csv", str(target)])
             self.assertIn("reference and amount", target.read_text(encoding="utf-8-sig"))
 
+class Tolerance(unittest.TestCase):
+    def test_fee_is_accepted_only_with_reference(self):
+        bank = [row(1, "99.50", "INV-1"), row(2, "49.50")]
+        ledger = [row(1, "100.00", "INV-1"), row(2, "50.00")]
+        matches, open_bank, _ = matchbook.match(bank, ledger, tolerance=Decimal("1"))
+        self.assertEqual([m["rule"] for m in matches], ["reference, amount differs by -0.50"])
+        self.assertEqual(len(open_bank), 1)
+        self.assertEqual(matchbook.match(bank, ledger)[0], [])
+
 
 if __name__ == "__main__":
     unittest.main()

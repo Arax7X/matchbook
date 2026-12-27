@@ -177,7 +177,7 @@ def use_text(bank, ledger):
             row["reference"] = text
 
 
-def match(bank, ledger, days: int = 3):
+def match(bank, ledger, days: int = 3, tolerance: Decimal = Decimal(0)):
     """Return (matches, unmatched_bank, unmatched_ledger).
 
     A pair is only made when exactly one candidate exists on both sides.
@@ -233,6 +233,20 @@ def match(bank, ledger, days: int = 3):
 
     one_to_one("only entry with this amount", lambda r: r["amount"])
 
+    # A small difference is only accepted when the reference agrees, and only once.
+    if tolerance:
+        def close_enough(a, b):
+            return (_reference(a["reference"]) == _reference(b["reference"])
+                    and near(a, b) and abs(a["amount"] - b["amount"]) <= tolerance)
+
+        theirs = {b: [i for i, other in open_ledger.items() if close_enough(row, other)]
+                  for b, row in open_bank.items() if _reference(row["reference"])}
+        claimed = [ids[0] for ids in theirs.values() if len(ids) == 1]
+        for b, ids in theirs.items():
+            if len(ids) == 1 and claimed.count(ids[0]) == 1:
+                difference = open_bank[b]["amount"] - open_ledger[ids[0]]["amount"]
+                close(b, ids, f"reference, amount differs by {difference}")
+
     return matches, list(open_bank.values()), list(open_ledger.values())
 
 
@@ -277,9 +291,13 @@ def main(argv=None):
     parser.add_argument("--amount-column", default="amount")
     parser.add_argument("--reference-column", default="reference")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--tolerance", type=Decimal, default=Decimal(0),
+                        help="accept this much difference when the reference matches")
     parser.add_argument("--open-csv", metavar="FILE", help="also write the open entries here")
     parser.add_argument("--matched-csv", metavar="FILE", help="also write the matched pairs here")
     args = parser.parse_args(argv)
+    if not args.tolerance.is_finite() or args.tolerance < 0:
+        parser.error("--tolerance must be a positive amount")
     if args.days < 0:
         parser.error("--days cannot be negative")
     columns = (args.date_column, args.amount_column, args.reference_column, args.decimal)
@@ -290,7 +308,7 @@ def main(argv=None):
             use_text(statement, entries)
         else:
             statement = read(args.bank, *columns)
-        matches, bank, ledger = match(statement, entries, args.days)
+        matches, bank, ledger = match(statement, entries, args.days, args.tolerance)
         for flag, target in (("--open-csv", args.open_csv), ("--matched-csv", args.matched_csv)):
             if target and any(os.path.exists(target) and os.path.samefile(target, source)
                               for source in (args.bank, args.ledger)):
