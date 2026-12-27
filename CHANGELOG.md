@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--matched-csv` lists what was matched and why.
 - Totals of the open entries and the difference between them.
 
 ## 0.3.1

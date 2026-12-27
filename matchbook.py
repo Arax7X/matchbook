@@ -255,6 +255,17 @@ def write_open(path, bank, ledger):
                 writer.writerow([side, r["line"], r["date"], r["amount"], _cell(r["reference"])])
 
 
+def write_matched(path, matches):
+    """Which bank entry was settled against which ledger lines, and why."""
+    with open(path, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["bank_line", "ledger_line", "date", "amount", "reference", "rule"])
+        for m in matches:
+            for r in m["ledger"]:
+                writer.writerow([m["bank"]["line"], r["line"], r["date"], r["amount"],
+                                 _cell(r["reference"]), m["rule"]])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="matchbook", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -267,6 +278,7 @@ def main(argv=None):
     parser.add_argument("--reference-column", default="reference")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--open-csv", metavar="FILE", help="also write the open entries here")
+    parser.add_argument("--matched-csv", metavar="FILE", help="also write the matched pairs here")
     args = parser.parse_args(argv)
     if args.days < 0:
         parser.error("--days cannot be negative")
@@ -279,11 +291,14 @@ def main(argv=None):
         else:
             statement = read(args.bank, *columns)
         matches, bank, ledger = match(statement, entries, args.days)
+        for flag, target in (("--open-csv", args.open_csv), ("--matched-csv", args.matched_csv)):
+            if target and any(os.path.exists(target) and os.path.samefile(target, source)
+                              for source in (args.bank, args.ledger)):
+                raise ValueError(f"{flag} would overwrite an input file")
         if args.open_csv:
-            if any(os.path.exists(args.open_csv) and os.path.samefile(args.open_csv, source)
-                   for source in (args.bank, args.ledger)):
-                raise ValueError("--open-csv would overwrite an input file")
             write_open(args.open_csv, bank, ledger)
+        if args.matched_csv:
+            write_matched(args.matched_csv, matches)
     except UnicodeError:
         print("matchbook: the file is not UTF-8; in Excel, save it as 'CSV UTF-8'", file=sys.stderr)
         return 2

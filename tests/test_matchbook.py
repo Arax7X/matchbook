@@ -159,6 +159,18 @@ class Totals(unittest.TestCase):
                 matchbook.main([str(bank), str(ledger)])
         self.assertIn("difference 6.00", out.getvalue())
 
+class Matched(unittest.TestCase):
+    def test_pairs_are_written(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as folder:
+            bank = Path(folder) / "bank.csv"
+            bank.write_text("date,amount,reference\n2026-01-01,10.00,A1\n")
+            target = Path(folder) / "matched.csv"
+            with contextlib.redirect_stdout(io.StringIO()):
+                matchbook.main([str(bank), str(bank), "--matched-csv", str(target)])
+            self.assertIn("reference and amount", target.read_text(encoding="utf-8-sig"))
+
 
 if __name__ == "__main__":
     unittest.main()
