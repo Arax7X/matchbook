@@ -41,3 +41,7 @@ matchbook bank.csv ledger.csv --tolerance 1.00
 ```
 
 A difference up to the tolerance is accepted only when the reference matches exactly one entry.
+
+## Month-end overview
+
+`--summary` prints the counts and open totals without the line by line list.
