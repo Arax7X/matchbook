@@ -33,3 +33,11 @@ python -m unittest discover -s tests
 ## Totals and audit trail
 
 After the open entries, the totals on each side and the difference are shown. `--matched-csv matched.csv` writes every matched pair with the rule that matched it. These are on the main branch and not yet in a release.
+
+## Bank fees
+
+```sh
+matchbook bank.csv ledger.csv --tolerance 1.00
+```
+
+A difference up to the tolerance is accepted only when the reference matches exactly one entry.
