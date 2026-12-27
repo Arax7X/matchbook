@@ -33,7 +33,12 @@ def read(path, date_column="date", amount_column="amount",
         delimiter = ";" if sample.count(";") > sample.count(",") else ","
         handle.seek(0)
         reader = csv.DictReader(handle, delimiter=delimiter)
-        headers = {name.strip().lower(): name for name in reader.fieldnames or []}
+        names = [name.strip().lower() for name in reader.fieldnames or []]
+        headers = dict(zip(names, reader.fieldnames or []))
+        twice = [c for c in (date_column, amount_column, reference_column)
+                 if names.count(c.lower()) > 1]
+        if twice:
+            raise ValueError(f"{path}: column appears twice: {', '.join(twice)}")
         missing = [c for c in (date_column, amount_column, reference_column)
                    if c.lower() not in headers]
         if missing:
@@ -129,6 +134,8 @@ def main(argv=None):
     parser.add_argument("--reference-column", default="reference")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+    if args.days < 0:
+        parser.error("--days cannot be negative")
     columns = (args.date_column, args.amount_column, args.reference_column, args.decimal)
     try:
         matches, bank, ledger = match(

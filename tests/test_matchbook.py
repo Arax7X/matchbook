@@ -50,6 +50,13 @@ class Matchbook(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "line 2"):
                 matchbook.read(path)
 
+    def test_repeated_column_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "x.csv"
+            path.write_text("supplier,number,date,amount,amount,reference\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "twice"):
+                matchbook.read(path)
+
 
 if __name__ == "__main__":
     unittest.main()
