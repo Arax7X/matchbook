@@ -302,6 +302,11 @@ def main(argv=None):
         for row in ledger:
             print(f"open in ledger  {_show(row)}")
         print(f"{len(matches)} matched, {len(bank)} open in bank, {len(ledger)} open in ledger")
+        if bank or ledger:
+            in_bank = sum(r["amount"] for r in bank)
+            in_ledger = sum(r["amount"] for r in ledger)
+            print(f"open totals: bank {in_bank}, ledger {in_ledger}, "
+                  f"difference {in_bank - in_ledger}")
     return 1 if bank or ledger else 0
 
 

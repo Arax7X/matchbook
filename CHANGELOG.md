@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Totals of the open entries and the difference between them.
+
 ## 0.3.1
 
 - An invoice number in the payment text is found even when the payer sent their own reference

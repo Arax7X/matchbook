@@ -146,6 +146,19 @@ class Matchbook(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "twice"):
                 matchbook.read(path)
 
+class Totals(unittest.TestCase):
+    def test_open_totals(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as folder:
+            bank, ledger = Path(folder) / "bank.csv", Path(folder) / "ledger.csv"
+            bank.write_text("date,amount,reference\n2026-01-01,10.00,A1\n")
+            ledger.write_text("date,amount,reference\n2026-01-01,4.00,B2\n")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                matchbook.main([str(bank), str(ledger)])
+        self.assertIn("difference 6.00", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
