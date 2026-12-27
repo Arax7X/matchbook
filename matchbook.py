@@ -133,6 +133,9 @@ def main(argv=None):
     try:
         matches, bank, ledger = match(
             read(args.bank, *columns), read(args.ledger, *columns), args.days)
+    except UnicodeError:
+        print("matchbook: the file is not UTF-8; in Excel, save it as 'CSV UTF-8'", file=sys.stderr)
+        return 2
     except (OSError, ValueError, csv.Error) as error:
         print(f"matchbook: {error}", file=sys.stderr)
         return 2
