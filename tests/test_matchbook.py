@@ -33,6 +33,12 @@ class Matchbook(unittest.TestCase):
     def test_different_references_are_left_open(self):
         self.assertEqual(matchbook.match([row(2, "10", "A1")], [row(2, "10", "B2")])[0], [])
 
+    def test_open_entries_are_written_safely(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "open.csv"
+            matchbook.write_open(path, [row(2, "-5", "=1+1")], [])
+            self.assertIn("bank,2,2026-01-01,-5,'=1+1", path.read_text(encoding="utf-8-sig"))
+
     def test_dates_too_far_apart(self):
         self.assertEqual(matchbook.match([row(2, "10", day=1)], [row(2, "10", day=9)])[0], [])
 

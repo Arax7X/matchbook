@@ -3,13 +3,14 @@
 import argparse
 import csv
 import json
+import os
 import re
 import sys
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 def parse_amount(text: str, decimal: str = ".") -> Decimal:
@@ -122,6 +123,21 @@ def _show(row):
     return f"line {row['line']}: {row['date']} {row['amount']} {row['reference']}".rstrip()
 
 
+def _cell(text: str) -> str:
+    """Stop a spreadsheet from running a reference as a formula."""
+    return "'" + text if text.startswith(("=", "+", "-", "@", "\t", "\r")) else text
+
+
+def write_open(path, bank, ledger):
+    """The entries a person still has to look at, ready for a spreadsheet."""
+    with open(path, "w", newline="", encoding="utf-8-sig") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["side", "line", "date", "amount", "reference"])
+        for side, rows in (("bank", bank), ("ledger", ledger)):
+            for r in rows:
+                writer.writerow([side, r["line"], r["date"], r["amount"], _cell(r["reference"])])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="matchbook", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -133,6 +149,7 @@ def main(argv=None):
     parser.add_argument("--amount-column", default="amount")
     parser.add_argument("--reference-column", default="reference")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--open-csv", metavar="FILE", help="also write the open entries here")
     args = parser.parse_args(argv)
     if args.days < 0:
         parser.error("--days cannot be negative")
@@ -140,6 +157,11 @@ def main(argv=None):
     try:
         matches, bank, ledger = match(
             read(args.bank, *columns), read(args.ledger, *columns), args.days)
+        if args.open_csv:
+            if any(os.path.exists(args.open_csv) and os.path.samefile(args.open_csv, source)
+                   for source in (args.bank, args.ledger)):
+                raise ValueError("--open-csv would overwrite an input file")
+            write_open(args.open_csv, bank, ledger)
     except UnicodeError:
         print("matchbook: the file is not UTF-8; in Excel, save it as 'CSV UTF-8'", file=sys.stderr)
         return 2
