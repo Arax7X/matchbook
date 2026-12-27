@@ -29,3 +29,7 @@ two different references.
 ```sh
 python -m unittest discover -s tests
 ```
+
+## Totals and audit trail
+
+After the open entries, the totals on each side and the difference are shown. `--matched-csv matched.csv` writes every matched pair with the rule that matched it. These are on the main branch and not yet in a release.
