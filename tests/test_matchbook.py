@@ -56,6 +56,14 @@ class Camt(unittest.TestCase):
         self.assertEqual([r["reference"] for r in bank],
                          ["INV-1001", "INV-1001 and INV-1002", "INV-100-2", "INV-9999"])
 
+    def test_payer_number_gives_way_to_our_invoice_in_the_text(self):
+        ledger = [row(2, "10", "INV-1001"), row(3, "10", "77")]
+        bank = self.read(camt(entry("10", end_to_end="000000001", text="Invoice INV-1001"),
+                              entry("10", end_to_end="77", text="Invoice INV-1001"),
+                              entry("10", end_to_end="X-9", text="no invoice here")))
+        matchbook.use_text(bank, ledger)
+        self.assertEqual([r["reference"] for r in bank], ["INV-1001", "77", "X-9"])
+
     def test_text_naming_another_invoice_stays_open(self):
         bank = self.read(camt(entry("10", text="INV-9999")))
         ledger = [row(2, "10", "INV-1001")]

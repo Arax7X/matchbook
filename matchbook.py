@@ -12,7 +12,7 @@ from datetime import date
 from decimal import Decimal
 from xml.parsers import expat
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 
 def parse_amount(text: str, decimal: str = ".") -> Decimal:
@@ -157,6 +157,7 @@ def use_text(bank, ledger):
     Text naming none or several stays as the reference, so nothing is matched
     against it on amount alone.
     """
+    every = {_reference(row["reference"]) for row in ledger} - {""}
     known = {}
     for row in ledger:
         raw = row["reference"]
@@ -164,12 +165,16 @@ def use_text(bank, ledger):
             known[_reference(raw)] = raw
     for row in bank:
         text = row.get("text")
-        if row["reference"] or not text:
+        # A reference the ledger knows is kept; a payer's own number is not one.
+        if not text or _reference(row["reference"]) in every:
             continue
         found = [key for key, raw in known.items() if re.search(
             rf"(?<![A-Za-z0-9])(?<![A-Za-z0-9][-/.]){re.escape(raw)}(?![-/.]?[A-Za-z0-9])",
             text, re.IGNORECASE)]
-        row["reference"] = known[found[0]] if len(found) == 1 else text
+        if len(found) == 1:
+            row["reference"] = known[found[0]]
+        elif not row["reference"]:
+            row["reference"] = text
 
 
 def match(bank, ledger, days: int = 3):

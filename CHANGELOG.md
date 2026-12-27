@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- An invoice number in the payment text is found even when the payer sent their own reference
+
 ## 0.3.0
 
 - Reads camt.053 bank statements

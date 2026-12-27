@@ -10,7 +10,8 @@ matchbook bank.csv ledger.csv --days 3
 The bank statement can also be a camt.053 XML file (`matchbook statement.xml ledger.csv`).
 Only booked entries are read; money in is positive and money out negative, so the ledger
 must use the same signs. A batch stays one entry, and a file with several accounts or
-currencies is refused. When a payment has no structured or end-to-end reference, one is
+currencies is refused. When a payment's structured or end-to-end reference is missing or not in
+the ledger, one is
 taken from its text only if exactly one ledger reference appears there. In the output,
 "entry 3" is the third entry in the statement.
 
