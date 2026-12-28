@@ -213,5 +213,19 @@ class NeverForced(unittest.TestCase):
             self.assertEqual([r["line"] for r in matchbook.read(path)], [2, 4])
 
 
+class DateFormat(unittest.TestCase):
+    def test_day_first_dates(self):
+        import contextlib, io, tempfile, os, matchbook
+        with tempfile.TemporaryDirectory() as folder:
+            bank, ledger = os.path.join(folder, "b.csv"), os.path.join(folder, "l.csv")
+            for path in (bank, ledger):
+                with open(path, "w") as handle:
+                    handle.write("date;amount;reference\n31-12-2026;10,00;INV-1\n")
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(matchbook.main([bank, ledger, "--decimal", ","]), 2)
+                self.assertEqual(matchbook.main(
+                    [bank, ledger, "--decimal", ",", "--date-format", "%d-%m-%Y"]), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

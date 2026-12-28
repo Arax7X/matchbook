@@ -8,7 +8,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from xml.parsers import expat
 
@@ -29,8 +29,15 @@ def _reference(text: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", text.upper())
 
 
+def parse_date(text: str, pattern: str = None) -> date:
+    text = text.strip()
+    if pattern:
+        return datetime.strptime(text, pattern).date()
+    return date.fromisoformat(text)
+
+
 def read(path, date_column="date", amount_column="amount",
-         reference_column="reference", decimal="."):
+         reference_column="reference", decimal=".", date_format=None):
     with open(path, newline="", encoding="utf-8-sig") as handle:
         sample = handle.readline()
         delimiter = ";" if sample.count(";") > sample.count(",") else ","
@@ -54,7 +61,7 @@ def read(path, date_column="date", amount_column="amount",
             try:
                 rows.append({
                     "line": line,
-                    "date": date.fromisoformat((row[headers[date_column.lower()]] or "").strip()),
+                    "date": parse_date(row[headers[date_column.lower()]] or "", date_format),
                     "amount": parse_amount(row[headers[amount_column.lower()]] or "", decimal),
                     "reference": (row[headers[reference_column.lower()]] or "").strip(),
                 })
@@ -299,6 +306,8 @@ def main(argv=None):
     parser.add_argument("ledger", help="ledger CSV")
     parser.add_argument("--days", type=int, default=3, help="allowed date difference")
     parser.add_argument("--decimal", choices=[".", ","], default=".")
+    parser.add_argument("--date-format", metavar="PATTERN",
+                        help="how CSV dates are written, such as %%d-%%m-%%Y (default: 2026-12-31)")
     parser.add_argument("--date-column", default="date")
     parser.add_argument("--amount-column", default="amount")
     parser.add_argument("--reference-column", default="reference")
@@ -313,7 +322,8 @@ def main(argv=None):
         parser.error("--tolerance must be a positive amount")
     if args.days < 0:
         parser.error("--days cannot be negative")
-    columns = (args.date_column, args.amount_column, args.reference_column, args.decimal)
+    columns = (args.date_column, args.amount_column, args.reference_column, args.decimal,
+               args.date_format)
     try:
         entries = read(args.ledger, *columns)
         if is_xml(args.bank):
