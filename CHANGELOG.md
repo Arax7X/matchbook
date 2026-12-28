@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A bad `--tolerance` value is reported instead of crashing.
 - `--summary` prints counts and totals only.
 - `--matched-csv` lists what was matched and why.
 - Totals of the open entries and the difference between them.

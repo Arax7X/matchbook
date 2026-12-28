@@ -280,6 +280,16 @@ def write_matched(path, matches):
                                  _cell(r["reference"]), m["rule"]])
 
 
+def _money(text):
+    try:
+        value = Decimal(text)
+    except ArithmeticError:
+        raise argparse.ArgumentTypeError(f"not an amount: {text}") from None
+    if not value.is_finite():
+        raise argparse.ArgumentTypeError(f"not an amount: {text}")
+    return value
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="matchbook", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -292,7 +302,7 @@ def main(argv=None):
     parser.add_argument("--reference-column", default="reference")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--summary", action="store_true", help="print counts and totals only")
-    parser.add_argument("--tolerance", type=Decimal, default=Decimal(0),
+    parser.add_argument("--tolerance", type=_money, default=Decimal(0),
                         help="accept this much difference when the reference matches")
     parser.add_argument("--open-csv", metavar="FILE", help="also write the open entries here")
     parser.add_argument("--matched-csv", metavar="FILE", help="also write the matched pairs here")

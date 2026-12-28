@@ -191,6 +191,14 @@ class Summary(unittest.TestCase):
                 matchbook.main([str(path), str(path), "--summary"])
             self.assertEqual(out.getvalue(), "1 matched, 0 open in bank, 0 open in ledger\n")
 
+class BadAmount(unittest.TestCase):
+    def test_usage_error_instead_of_crash(self):
+        import contextlib, io, matchbook
+        for text in ("abc", "NaN", "Infinity"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+                matchbook.main(["a.csv", "b.csv", "--tolerance", text])
+            self.assertEqual(raised.exception.code, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
