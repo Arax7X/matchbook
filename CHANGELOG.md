@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A ledger line that two bank entries could take is left open instead of being given to one.
+- Line numbers stay right after a blank line in a CSV file.
 - A bad `--tolerance` value is reported instead of crashing.
 - `--summary` prints counts and totals only.
 - `--matched-csv` lists what was matched and why.

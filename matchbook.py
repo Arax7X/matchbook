@@ -7,7 +7,7 @@ import os
 import re
 import sys
 import xml.etree.ElementTree as ET
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 from decimal import Decimal
 from xml.parsers import expat
@@ -47,7 +47,8 @@ def read(path, date_column="date", amount_column="amount",
         if missing:
             raise ValueError(f"{path}: missing column(s): {', '.join(missing)}")
         rows = []
-        for line, row in enumerate(reader, 2):
+        for row in reader:
+            line = reader.line_num
             if not any((v or "").strip() for v in row.values() if isinstance(v, str)):
                 continue
             try:
@@ -190,6 +191,14 @@ def match(bank, ledger, days: int = 3, tolerance: Decimal = Decimal(0)):
         matches.append({"rule": rule, "bank": open_bank.pop(bank_id),
                         "ledger": [open_ledger.pop(i) for i in ledger_ids]})
 
+    def close_unique(candidates, rule):
+        # Every bank entry that could take a ledger line counts, also one that
+        # has other options, so a pair is never forced.
+        wanted = Counter(i for ids in candidates.values() for i in ids)
+        for b, ids in candidates.items():
+            if len(ids) == 1 and wanted[ids[0]] == 1:
+                close(b, ids, rule(b, ids[0]))
+
     def near(a, b):
         return abs((a["date"] - b["date"]).days) <= days
 
@@ -202,14 +211,9 @@ def match(bank, ledger, days: int = 3, tolerance: Decimal = Decimal(0)):
         for i, row in open_ledger.items():
             if key(row) is not None:
                 theirs[key(row)].append(i)
-        claims = defaultdict(list)
-        for b, row in open_bank.items():
-            candidates = [i for i in theirs.get(key(row), []) if near(row, open_ledger[i]) and compatible(row, open_ledger[i])]
-            if len(candidates) == 1:
-                claims[candidates[0]].append(b)
-        for ledger_id, bank_ids in claims.items():
-            if len(bank_ids) == 1:
-                close(bank_ids[0], [ledger_id], rule)
+        close_unique({b: [i for i in theirs.get(key(row), [])
+                          if near(row, open_ledger[i]) and compatible(row, open_ledger[i])]
+                      for b, row in open_bank.items()}, lambda b, i: rule)
 
     one_to_one("reference and amount",
                lambda r: (_reference(r["reference"]), r["amount"])
@@ -239,13 +243,11 @@ def match(bank, ledger, days: int = 3, tolerance: Decimal = Decimal(0)):
             return (_reference(a["reference"]) == _reference(b["reference"])
                     and near(a, b) and abs(a["amount"] - b["amount"]) <= tolerance)
 
-        theirs = {b: [i for i, other in open_ledger.items() if close_enough(row, other)]
-                  for b, row in open_bank.items() if _reference(row["reference"])}
-        claimed = [ids[0] for ids in theirs.values() if len(ids) == 1]
-        for b, ids in theirs.items():
-            if len(ids) == 1 and claimed.count(ids[0]) == 1:
-                difference = open_bank[b]["amount"] - open_ledger[ids[0]]["amount"]
-                close(b, ids, f"reference, amount differs by {difference}")
+        close_unique(
+            {b: [i for i, other in open_ledger.items() if close_enough(row, other)]
+             for b, row in open_bank.items() if _reference(row["reference"])},
+            lambda b, i: "reference, amount differs by "
+                         f"{open_bank[b]['amount'] - open_ledger[i]['amount']}")
 
     return matches, list(open_bank.values()), list(open_ledger.values())
 

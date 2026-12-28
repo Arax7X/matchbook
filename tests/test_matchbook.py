@@ -200,5 +200,18 @@ class BadAmount(unittest.TestCase):
             self.assertEqual(raised.exception.code, 2)
 
 
+class NeverForced(unittest.TestCase):
+    def test_a_line_two_payments_could_take_stays_open(self):
+        bank = [row(2, "100", day=5), row(3, "100", day=1)]
+        ledger = [row(2, "100", day=3), row(3, "100", day=8)]
+        self.assertEqual(matchbook.match(bank, ledger)[0], [])
+
+    def test_blank_lines_do_not_shift_line_numbers(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "b.csv")
+            path.write_text("date,amount,reference\n2026-03-05,100,A\n\n2026-03-06,7,B\n")
+            self.assertEqual([r["line"] for r in matchbook.read(path)], [2, 4])
+
+
 if __name__ == "__main__":
     unittest.main()
