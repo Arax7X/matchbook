@@ -53,6 +53,7 @@ def read(path, date_column="date", amount_column="amount",
                    if c.lower() not in headers]
         if missing:
             raise ValueError(f"{path}: missing column(s): {', '.join(missing)}")
+        currency = headers.get("currency")
         rows = []
         for row in reader:
             line = reader.line_num
@@ -65,6 +66,9 @@ def read(path, date_column="date", amount_column="amount",
                     "amount": parse_amount(row[headers[amount_column.lower()]] or "", decimal),
                     "reference": (row[headers[reference_column.lower()]] or "").strip(),
                 })
+                code = (row[currency] or "").strip().upper() if currency else ""
+                if code:
+                    rows[-1]["currency"] = code
             except ValueError as error:
                 raise ValueError(f"{path}, line {line}: {error}") from None
     return rows
@@ -149,7 +153,8 @@ def read_camt(path):
             reference, text = _camt_reference(entry)
             rows.append({"line": number, "unit": "entry", "date": booked,
                          "amount": Decimal(amount) * (1 if direction == "CRDT" else -1),
-                         "reference": reference, "text": text})
+                         "reference": reference, "text": text,
+                         "currency": entry.find("Amt").get("Ccy") or ""})
         if len(currencies) > 1:
             raise ValueError("the file holds more than one currency; split it first")
     except ValueError as error:
@@ -207,6 +212,10 @@ def match(bank, ledger, days: int = 3, tolerance: Decimal = Decimal(0)):
                 close(b, ids, rule(b, ids[0]))
 
     def near(a, b):
+        # 100 USD never settles 100 EUR; a row without a currency matches either.
+        one, two = a.get("currency"), b.get("currency")
+        if one and two and one != two:
+            return False
         return abs((a["date"] - b["date"]).days) <= days
 
     def compatible(a, b):
@@ -260,7 +269,8 @@ def match(bank, ledger, days: int = 3, tolerance: Decimal = Decimal(0)):
 
 
 def _show(row):
-    return f"{row.get('unit', 'line')} {row['line']}: {row['date']} {row['amount']} {row['reference']}".rstrip()
+    money = f"{row['amount']} {row.get('currency', '')}".rstrip()
+    return f"{row.get('unit', 'line')} {row['line']}: {row['date']} {money} {row['reference']}".rstrip()
 
 
 def _cell(text: str) -> str:
@@ -358,11 +368,17 @@ def main(argv=None):
         for row in [] if args.summary else ledger:
             print(f"open in ledger  {_show(row)}")
         print(f"{len(matches)} matched, {len(bank)} open in bank, {len(ledger)} open in ledger")
-        if bank or ledger:
-            in_bank = sum(r["amount"] for r in bank)
-            in_ledger = sum(r["amount"] for r in ledger)
-            print(f"open totals: bank {in_bank}, ledger {in_ledger}, "
+        # Euros and dollars do not add up, so each currency has its own totals.
+        codes = sorted({r.get("currency", "") for r in bank + ledger} - {""})
+        # A file without a currency column is in the one currency the other file names.
+        for code in codes if len(codes) > 1 else [None] if bank or ledger else []:
+            in_bank = sum(r["amount"] for r in bank if code in (None, r.get("currency")))
+            in_ledger = sum(r["amount"] for r in ledger if code in (None, r.get("currency")))
+            label = f"open totals {code}" if code else "open totals"
+            print(f"{label}: bank {in_bank}, ledger {in_ledger}, "
                   f"difference {in_bank - in_ledger}")
+        if len(codes) > 1 and any(not r.get("currency") for r in bank + ledger):
+            print("entries without a currency are not in these totals")
     return 1 if bank or ledger else 0
 
 

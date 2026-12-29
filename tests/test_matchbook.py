@@ -1,3 +1,5 @@
+import contextlib
+import io
 import tempfile
 import unittest
 from datetime import date
@@ -225,6 +227,25 @@ class DateFormat(unittest.TestCase):
                 self.assertEqual(matchbook.main([bank, ledger, "--decimal", ","]), 2)
                 self.assertEqual(matchbook.main(
                     [bank, ledger, "--decimal", ",", "--date-format", "%d-%m-%Y"]), 0)
+
+
+class Currencies(unittest.TestCase):
+    def test_another_currency_is_never_matched(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = Path(folder) / "l.csv"
+            ledger.write_text("date,amount,reference,currency\n2026-01-01,100.00,INV1,usd\n",
+                              encoding="utf-8")
+            bank = statement(folder, camt(entry("100.00", end_to_end="INV1")))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(matchbook.main([str(bank), str(ledger)]), 1)
+        self.assertIn("0 matched", out.getvalue())
+        self.assertIn("open totals EUR: bank 100.00, ledger 0", out.getvalue())
+        self.assertIn("open totals USD: bank 0, ledger 100.00", out.getvalue())
+
+    def test_a_row_without_currency_still_matches(self):
+        bank = [{**row(2, "5", "A"), "currency": "EUR"}]
+        self.assertEqual(len(matchbook.match(bank, [row(2, "5", "A")])[0]), 1)
 
 
 if __name__ == "__main__":
