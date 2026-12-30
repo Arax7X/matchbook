@@ -257,5 +257,27 @@ class ToleranceDirection(unittest.TestCase):
         self.assertEqual(len(found[0]), 1)
 
 
+class CurrencyColumn(unittest.TestCase):
+    def run_with(self, *extra):
+        with tempfile.TemporaryDirectory() as folder:
+            bank, ledger = Path(folder) / "b.csv", Path(folder) / "l.csv"
+            bank.write_text("date,amount,reference,Ccy\n2026-01-01,100,INV1,EUR\n", encoding="utf-8")
+            ledger.write_text("date,amount,reference,Ccy\n2026-01-01,100,INV1,USD\n", encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                status = matchbook.main([str(bank), str(ledger), *extra])
+            return status, out.getvalue() + err.getvalue()
+
+    def test_another_header_keeps_currencies_apart(self):
+        status, out = self.run_with("--currency-column", "Ccy")
+        self.assertEqual(status, 1)
+        self.assertIn("0 matched", out)
+
+    def test_a_header_that_is_not_there_is_an_error(self):
+        status, out = self.run_with("--currency-column", "Valuta")
+        self.assertEqual(status, 2)
+        self.assertIn("missing column(s): Valuta", out)
+
+
 if __name__ == "__main__":
     unittest.main()

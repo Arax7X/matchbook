@@ -37,7 +37,8 @@ def parse_date(text: str, pattern: str = None) -> date:
 
 
 def read(path, date_column="date", amount_column="amount",
-         reference_column="reference", decimal=".", date_format=None):
+         reference_column="reference", decimal=".", date_format=None,
+         currency_column=None):
     with open(path, newline="", encoding="utf-8-sig") as handle:
         sample = handle.readline()
         delimiter = ";" if sample.count(";") > sample.count(",") else ","
@@ -45,15 +46,14 @@ def read(path, date_column="date", amount_column="amount",
         reader = csv.DictReader(handle, delimiter=delimiter)
         names = [name.strip().lower() for name in reader.fieldnames or []]
         headers = dict(zip(names, reader.fieldnames or []))
-        twice = [c for c in (date_column, amount_column, reference_column)
-                 if names.count(c.lower()) > 1]
+        wanted = (date_column, amount_column, reference_column, currency_column)
+        twice = [c for c in wanted if c and names.count(c.lower()) > 1]
         if twice:
             raise ValueError(f"{path}: column appears twice: {', '.join(twice)}")
-        missing = [c for c in (date_column, amount_column, reference_column)
-                   if c.lower() not in headers]
+        missing = [c for c in wanted if c and c.lower() not in headers]
         if missing:
             raise ValueError(f"{path}: missing column(s): {', '.join(missing)}")
-        currency = headers.get("currency")
+        currency = headers.get((currency_column or "currency").lower())
         rows = []
         for row in reader:
             line = reader.line_num
@@ -323,6 +323,7 @@ def main(argv=None):
     parser.add_argument("--date-column", default="date")
     parser.add_argument("--amount-column", default="amount")
     parser.add_argument("--reference-column", default="reference")
+    parser.add_argument("--currency-column", help="header of the currency column (default: currency)")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--summary", action="store_true", help="print counts and totals only")
     parser.add_argument("--tolerance", type=_money, default=Decimal(0),
@@ -335,7 +336,7 @@ def main(argv=None):
     if args.days < 0:
         parser.error("--days cannot be negative")
     columns = (args.date_column, args.amount_column, args.reference_column, args.decimal,
-               args.date_format)
+               args.date_format, args.currency_column)
     try:
         entries = read(args.ledger, *columns)
         if is_xml(args.bank):

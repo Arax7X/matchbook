@@ -52,4 +52,5 @@ A difference up to the tolerance is accepted only when the reference matches exa
 
 If the ledger has a `currency` column, entries in another currency are never matched. A camt.053
 statement states its currency itself; a CSV statement needs the same column. With more than one
-currency open, each gets its own totals.
+currency open, each gets its own totals. For another header, such as `Ccy`, add
+`--currency-column Ccy`.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--currency-column` names the currency column when it is not called `currency`.
 - `--tolerance` no longer matches money going out to a ledger line for money coming in.
 - A payment is no longer matched to a ledger line in another currency, when both files say which currency they use. Open totals are given per currency.
 - `--date-format` reads CSV dates such as `31-12-2026`.
