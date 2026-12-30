@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--open-csv` and `--matched-csv` have a `currency` column, so amounts in different currencies can be told apart.
 - A CSV line with more values than columns, such as an unquoted `1,234.50`, is refused instead of being read as `1`.
 - `--currency-column` names the currency column when it is not called `currency`.
 - `--tolerance` no longer matches money going out to a ledger line for money coming in.

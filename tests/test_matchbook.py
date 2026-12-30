@@ -291,5 +291,17 @@ class ExtraValues(unittest.TestCase):
             self.assertEqual(matchbook.read(path)[0]["amount"], Decimal("1.00"))
 
 
+class CurrencyInFiles(unittest.TestCase):
+    def test_open_and_matched_entries_say_their_currency(self):
+        usd = dict(row(2, "10", "A1"), currency="USD")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "out.csv"
+            matchbook.write_open(path, [usd], [])
+            self.assertIn("bank,2,2026-01-01,10,A1,USD", path.read_text(encoding="utf-8-sig"))
+            # A ledger line without a currency takes that of the payment.
+            matchbook.write_matched(path, matchbook.match([usd], [row(3, "10", "A1")])[0])
+            self.assertIn("A1,reference and amount,USD", path.read_text(encoding="utf-8-sig"))
+
+
 if __name__ == "__main__":
     unittest.main()

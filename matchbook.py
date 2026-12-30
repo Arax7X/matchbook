@@ -288,21 +288,23 @@ def write_open(path, bank, ledger):
     """The entries a person still has to look at, ready for a spreadsheet."""
     with open(path, "w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["side", "line", "date", "amount", "reference"])
+        writer.writerow(["side", "line", "date", "amount", "reference", "currency"])
         for side, rows in (("bank", bank), ("ledger", ledger)):
             for r in rows:
-                writer.writerow([side, r["line"], r["date"], r["amount"], _cell(r["reference"])])
+                writer.writerow([side, r["line"], r["date"], r["amount"], _cell(r["reference"]),
+                                 _cell(r.get("currency", ""))])
 
 
 def write_matched(path, matches):
     """Which bank entry was settled against which ledger lines, and why."""
     with open(path, "w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["bank_line", "ledger_line", "date", "amount", "reference", "rule"])
+        writer.writerow(["bank_line", "ledger_line", "date", "amount", "reference", "rule", "currency"])
         for m in matches:
             for r in m["ledger"]:
                 writer.writerow([m["bank"]["line"], r["line"], r["date"], r["amount"],
-                                 _cell(r["reference"]), m["rule"]])
+                                 _cell(r["reference"]), m["rule"],
+                                 _cell(r.get("currency") or m["bank"].get("currency", ""))])
 
 
 def _money(text):
