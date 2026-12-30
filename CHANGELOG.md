@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An unreadable date now names the `--date-format` to use.
 - `--paid-out-column` and `--paid-in-column` read bank exports that have two amount columns instead of one.
 - `--open-csv` and `--matched-csv` have a `currency` column, so amounts in different currencies can be told apart.
 - A CSV line with more values than columns, such as an unquoted `1,234.50`, is refused instead of being read as `1`.

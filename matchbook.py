@@ -33,7 +33,13 @@ def parse_date(text: str, pattern: str = None) -> date:
     text = text.strip()
     if pattern:
         return datetime.strptime(text, pattern).date()
-    return date.fromisoformat(text)
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        found = re.fullmatch(r"\d{1,2}([-/.])\d{1,2}\1\d{4}", text)
+        hint = (f"; add --date-format %d{found[1]}%m{found[1]}%Y (day first) or "
+                f"%m{found[1]}%d{found[1]}%Y (month first)" if found else "; write it like 2026-12-31")
+        raise ValueError(f"date {text!r}{hint}") from None
 
 
 def _in_minus_out(paid_out, paid_in, decimal):
