@@ -22,6 +22,10 @@ for amounts such as `1.234,56`. For other date layouts, say how they look:
 both CSV files. Exit code 1 means something is still open.
 `--open-csv open.csv` saves the open entries for whoever has to chase them.
 
+Many banks export two columns instead of one amount. Name both with
+`--paid-out-column "Money out" --paid-in-column "Money in"`; a file that has an `amount` column is
+still read from that.
+
 Rules, in order: same reference and amount; one payment equal to all entries with its
 reference; the only entry with that amount. All within the date window, and never between
 two different references.

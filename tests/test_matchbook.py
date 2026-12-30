@@ -303,5 +303,22 @@ class CurrencyInFiles(unittest.TestCase):
             self.assertIn("A1,reference and amount,USD", path.read_text(encoding="utf-8-sig"))
 
 
+class PaidOutAndIn(unittest.TestCase):
+    def test_two_columns_make_one_signed_amount(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bank, ledger = Path(folder) / "bank.csv", Path(folder) / "ledger.csv"
+            bank.write_text("date,Money out,Money in,reference\n"
+                            "2026-01-01,12.50,,A1\n2026-01-01,-3.00,,A2\n2026-01-01,0.00,7.00,A3\n")
+            ledger.write_text("date,amount,reference\n2026-01-01,-12.50,A1\n"
+                              "2026-01-01,-3.00,A2\n2026-01-01,7.00,A3\n")
+            flags = ["--paid-out-column", "Money out", "--paid-in-column", "Money in"]
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(matchbook.main([str(bank), str(ledger), *flags]), 0)
+            for bad in ("2026-01-01,,,A1", "2026-01-01,1.00,2.00,A1"):
+                bank.write_text(f"date,Money out,Money in,reference\n{bad}\n")
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(matchbook.main([str(bank), str(ledger), *flags]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

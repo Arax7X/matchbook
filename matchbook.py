@@ -36,9 +36,20 @@ def parse_date(text: str, pattern: str = None) -> date:
     return date.fromisoformat(text)
 
 
+def _in_minus_out(paid_out, paid_in, decimal):
+    """One signed amount from two columns. Banks write money paid out with or without a minus."""
+    out = parse_amount(paid_out, decimal) if (paid_out or "").strip() else None
+    into = parse_amount(paid_in, decimal) if (paid_in or "").strip() else None
+    if out is None and into is None:
+        raise ValueError("no amount paid out or paid in")
+    if out and into:
+        raise ValueError("an amount both paid out and paid in")
+    return (into or Decimal(0)) - abs(out or Decimal(0))
+
+
 def read(path, date_column="date", amount_column="amount",
          reference_column="reference", decimal=".", date_format=None,
-         currency_column=None):
+         currency_column=None, out_column=None, in_column=None):
     with open(path, newline="", encoding="utf-8-sig") as handle:
         sample = handle.readline()
         delimiter = ";" if sample.count(";") > sample.count(",") else ","
@@ -46,7 +57,11 @@ def read(path, date_column="date", amount_column="amount",
         reader = csv.DictReader(handle, delimiter=delimiter)
         names = [name.strip().lower() for name in reader.fieldnames or []]
         headers = dict(zip(names, reader.fieldnames or []))
-        wanted = (date_column, amount_column, reference_column, currency_column)
+        # A file with "paid out" and "paid in" columns has no single amount column.
+        split = bool(out_column and in_column and amount_column.lower() not in headers
+                     and (out_column.lower() in headers or in_column.lower() in headers))
+        amounts = (out_column, in_column) if split else (amount_column,)
+        wanted = (date_column, *amounts, reference_column, currency_column)
         twice = [c for c in wanted if c and names.count(c.lower()) > 1]
         if twice:
             raise ValueError(f"{path}: column appears twice: {', '.join(twice)}")
@@ -67,7 +82,9 @@ def read(path, date_column="date", amount_column="amount",
                 rows.append({
                     "line": line,
                     "date": parse_date(row[headers[date_column.lower()]] or "", date_format),
-                    "amount": parse_amount(row[headers[amount_column.lower()]] or "", decimal),
+                    "amount": _in_minus_out(
+                        row[headers[out_column.lower()]], row[headers[in_column.lower()]], decimal)
+                    if split else parse_amount(row[headers[amount_column.lower()]] or "", decimal),
                     "reference": (row[headers[reference_column.lower()]] or "").strip(),
                 })
                 code = (row[currency] or "").strip().upper() if currency else ""
@@ -329,6 +346,9 @@ def main(argv=None):
     parser.add_argument("--date-column", default="date")
     parser.add_argument("--amount-column", default="amount")
     parser.add_argument("--reference-column", default="reference")
+    parser.add_argument("--paid-out-column", metavar="HEADER",
+                        help="for a CSV with money out and in in two columns instead of one amount")
+    parser.add_argument("--paid-in-column", metavar="HEADER")
     parser.add_argument("--currency-column", help="header of the currency column (default: currency)")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--summary", action="store_true", help="print counts and totals only")
@@ -341,8 +361,10 @@ def main(argv=None):
         parser.error("--tolerance must be a positive amount")
     if args.days < 0:
         parser.error("--days cannot be negative")
+    if bool(args.paid_out_column) != bool(args.paid_in_column):
+        parser.error("--paid-out-column and --paid-in-column go together")
     columns = (args.date_column, args.amount_column, args.reference_column, args.decimal,
-               args.date_format, args.currency_column)
+               args.date_format, args.currency_column, args.paid_out_column, args.paid_in_column)
     try:
         entries = read(args.ledger, *columns)
         if is_xml(args.bank):
