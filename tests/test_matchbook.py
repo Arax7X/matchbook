@@ -279,5 +279,17 @@ class CurrencyColumn(unittest.TestCase):
         self.assertIn("missing column(s): Valuta", out)
 
 
+class ExtraValues(unittest.TestCase):
+    def test_an_unquoted_separator_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.csv"
+            path.write_text("date,amount,reference\n2026-01-01,1,234.50,INV-1\n")
+            with self.assertRaisesRegex(ValueError, "line 2: more values"):
+                matchbook.read(path)
+            # A separator left at the end of a line is harmless.
+            path.write_text("date,amount,reference\n2026-01-01,1.00,INV-1,,\n")
+            self.assertEqual(matchbook.read(path)[0]["amount"], Decimal("1.00"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -60,6 +60,10 @@ def read(path, date_column="date", amount_column="amount",
             if not any((v or "").strip() for v in row.values() if isinstance(v, str)):
                 continue
             try:
+                # An unquoted comma shifts the columns: 1,234.50 would be read as 1.
+                if any((v or "").strip() for v in row.get(None, [])):
+                    raise ValueError("more values than there are columns; put quotes around "
+                                     "values that hold the separator")
                 rows.append({
                     "line": line,
                     "date": parse_date(row[headers[date_column.lower()]] or "", date_format),
