@@ -248,5 +248,14 @@ class Currencies(unittest.TestCase):
         self.assertEqual(len(matchbook.match(bank, [row(2, "5", "A")])[0]), 1)
 
 
+class ToleranceDirection(unittest.TestCase):
+    def test_money_out_is_not_money_in(self):
+        for bank, ledger in (("-0.40", "0.40"), ("0.40", "-0.40")):
+            found = matchbook.match([row(2, bank, "A1")], [row(2, ledger, "A1")], 3, Decimal("1"))
+            self.assertEqual(found[0], [])
+        found = matchbook.match([row(2, "-9.50", "C1")], [row(2, "-10", "C1")], 3, Decimal("1"))
+        self.assertEqual(len(found[0]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

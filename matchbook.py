@@ -257,7 +257,9 @@ def match(bank, ledger, days: int = 3, tolerance: Decimal = Decimal(0)):
     if tolerance:
         def close_enough(a, b):
             return (_reference(a["reference"]) == _reference(b["reference"])
-                    and near(a, b) and abs(a["amount"] - b["amount"]) <= tolerance)
+                    and near(a, b) and abs(a["amount"] - b["amount"]) <= tolerance
+                    # A fee never turns money paid out into money received.
+                    and (a["amount"] < 0) == (b["amount"] < 0))
 
         close_unique(
             {b: [i for i, other in open_ledger.items() if close_enough(row, other)]
