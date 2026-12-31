@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New options name the columns and date pattern of the bank CSV when they differ from the ledger.
 - An unreadable date now names the `--date-format` to use.
 - `--paid-out-column` and `--paid-in-column` read bank exports that have two amount columns instead of one.
 - `--open-csv` and `--matched-csv` have a `currency` column, so amounts in different currencies can be told apart.

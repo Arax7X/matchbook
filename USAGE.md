@@ -58,3 +58,11 @@ If the ledger has a `currency` column, entries in another currency are never mat
 statement states its currency itself; a CSV statement needs the same column. With more than one
 currency open, each gets its own totals. For another header, such as `Ccy`, add
 `--currency-column Ccy`.
+
+## Different column names
+
+When the bank export names its columns differently from the ledger, use `--bank-date-column`, `--bank-amount-column`, `--bank-reference-column` and `--bank-date-format`. They apply to the bank CSV only:
+
+```sh
+matchbook bank.csv ledger.csv --bank-date-column Booked --bank-date-format %d/%m/%Y
+```

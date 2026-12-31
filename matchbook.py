@@ -362,6 +362,9 @@ def main(argv=None):
                         help="accept this much difference when the reference matches")
     parser.add_argument("--open-csv", metavar="FILE", help="also write the open entries here")
     parser.add_argument("--matched-csv", metavar="FILE", help="also write the matched pairs here")
+    for name, what in (("date-column", "date column"), ("amount-column", "amount column"),
+                       ("reference-column", "reference column"), ("date-format", "date pattern")):
+        parser.add_argument(f"--bank-{name}", metavar="NAME", help=f"{what} of the bank CSV, if it differs")
     args = parser.parse_args(argv)
     if not args.tolerance.is_finite() or args.tolerance < 0:
         parser.error("--tolerance must be a positive amount")
@@ -377,7 +380,10 @@ def main(argv=None):
             statement = read_camt(args.bank)
             use_text(statement, entries)
         else:
-            statement = read(args.bank, *columns)
+            statement = read(args.bank, args.bank_date_column or args.date_column,
+                             args.bank_amount_column or args.amount_column,
+                             args.bank_reference_column or args.reference_column, args.decimal,
+                             args.bank_date_format or args.date_format, *columns[5:])
         matches, bank, ledger = match(statement, entries, args.days, args.tolerance)
         for flag, target in (("--open-csv", args.open_csv), ("--matched-csv", args.matched_csv)):
             if target and any(os.path.exists(target) and os.path.samefile(target, source)
