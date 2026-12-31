@@ -109,6 +109,63 @@ def is_xml(path) -> bool:
     return start.lstrip(b"\xef\xbb\xbf\xff\xfe\x00 \t\r\n").startswith(b"<")
 
 
+def is_mt940(path) -> bool:
+    with open(path, "rb") as handle:
+        start = handle.read(200)
+    return start.lstrip(b"\xef\xbb\xbf\r\n ").startswith((b":20:", b"{1:"))
+
+
+# Value date, optional booking date, debit/credit mark, amount, type code, references.
+MT940_LINE = re.compile(r"(\d{6})(\d{4})?(R?[CD])[A-Z]?(\d+,\d*)[A-Z][A-Z0-9]{3}([^\n]*)")
+
+
+def read_mt940(path):
+    """Entries of an MT940 statement: money in is positive."""
+    with open(path, "rb") as handle:
+        text = handle.read().decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
+    # A field starts with its tag and runs until the next tag or the end of the message.
+    fields = re.findall(r"^:(\d\d[A-Z]?):(.*?)(?=^:\d\d[A-Z]?:|^-\}?\s*$|\Z)", text, re.M | re.S)
+    rows, currencies, accounts = [], set(), set()
+    previous = None
+    try:
+        for tag, value in fields:
+            value = value.strip("\n")
+            if tag == "25":
+                accounts.add(value.strip())
+            elif tag in ("60F", "60M"):
+                currencies.add(value[7:10])
+            elif tag == "61":
+                line = MT940_LINE.match(value)
+                if not line:
+                    raise ValueError(f"entry {len(rows) + 1}: cannot read the :61: line")
+                day, _, mark, amount, rest = line.groups()
+                try:
+                    booked = datetime.strptime(day, "%y%m%d").date()
+                except ValueError:
+                    raise ValueError(f"entry {len(rows) + 1}: not a date: {day}") from None
+                reference = rest.split("//")[0].strip()
+                # A reversed credit takes money out again, a reversed debit brings it back.
+                sign = 1 if mark in ("C", "RD") else -1
+                rows.append({"line": len(rows) + 1, "unit": "entry", "date": booked,
+                             "amount": Decimal(amount.replace(",", ".")) * sign,
+                             "reference": "" if reference.upper() == "NONREF" else reference,
+                             "text": "", "currency": ""})
+            elif tag == "86" and previous == "61":
+                rows[-1]["text"] = " ".join(value.split("\n")).strip()
+            previous = tag
+        if not accounts:
+            raise ValueError("this file is not an MT940 statement")
+        if len(accounts) > 1:
+            raise ValueError("the file holds more than one account; split it first")
+        if len(currencies) > 1:
+            raise ValueError("the file holds more than one currency; split it first")
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from None
+    for row in rows:
+        row["currency"] = next(iter(currencies), "")
+    return rows
+
+
 def _parse_xml(data: bytes):
     def refuse(*_):
         raise ValueError("a DOCTYPE is not allowed in a bank statement")
@@ -347,7 +404,7 @@ def _money(text):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="matchbook", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
-    parser.add_argument("bank", help="bank statement: CSV or camt.053 XML")
+    parser.add_argument("bank", help="bank statement: CSV, camt.053 XML or MT940")
     parser.add_argument("ledger", help="ledger CSV")
     parser.add_argument("--days", type=int, default=3, help="allowed date difference")
     parser.add_argument("--decimal", choices=[".", ","], default=".")
@@ -382,6 +439,9 @@ def main(argv=None):
         entries = read(args.ledger, *columns)
         if is_xml(args.bank):
             statement = read_camt(args.bank)
+            use_text(statement, entries)
+        elif is_mt940(args.bank):
+            statement = read_mt940(args.bank)
             use_text(statement, entries)
         else:
             statement = read(args.bank, args.bank_date_column or args.date_column,

@@ -15,6 +15,9 @@ the ledger, one is
 taken from its text only if exactly one ledger reference appears there. In the output,
 "entry 3" is the third entry in the statement.
 
+An MT940 statement works the same way: `matchbook statement.sta ledger.csv`. The reference
+comes from the `:61:` line, or from the `:86:` text when exactly one ledger reference is in it.
+
 A CSV file needs `date` (YYYY-MM-DD), `amount` and `reference` columns; other names can be
 given with `--date-column`, `--amount-column` and `--reference-column`. Use `--decimal ,`
 for amounts such as `1.234,56`. For other date layouts, say how they look:
