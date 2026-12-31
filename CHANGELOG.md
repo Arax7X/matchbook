@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- --markdown prints the open entries as a table.
 - MT940 bank statements can be used as the bank side.
 - A payment without a currency is no longer matched to the sum of ledger lines in different currencies.
 - References with accented or non-Latin letters are compared in full; before, `Å-1001` matched `Ä-1001`, and a reference in Cyrillic was treated as empty.

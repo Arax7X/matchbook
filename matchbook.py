@@ -418,6 +418,7 @@ def main(argv=None):
     parser.add_argument("--paid-in-column", metavar="HEADER")
     parser.add_argument("--currency-column", help="header of the currency column (default: currency)")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--markdown", action="store_true", help="the open entries as a table")
     parser.add_argument("--summary", action="store_true", help="print counts and totals only")
     parser.add_argument("--tolerance", type=_money, default=Decimal(0),
                         help="accept this much difference when the reference matches")
@@ -466,6 +467,16 @@ def main(argv=None):
     if args.json:
         print(json.dumps({"matches": matches, "unmatched_bank": bank,
                           "unmatched_ledger": ledger}, indent=2, default=str))
+    elif args.markdown:
+        print("| Open in | Line | Date | Amount | Reference |")
+        print("|---|---|---|---|---|")
+        for side, rows in (("bank", bank), ("ledger", ledger)):
+            for r in rows:
+                money = " ".join(filter(None, [str(r["amount"]), r.get("currency")]))
+                reference = " ".join(r["reference"].split()).replace("|", "\\|")
+                print("| " + " | ".join([side, str(r["line"]), str(r["date"]), money, reference]) + " |")
+        print()
+        print(f"{len(matches)} matched, {len(bank)} open in bank, {len(ledger)} open in ledger")
     else:
         for m in [] if args.summary else matches:
             entries = ", ".join(str(r["line"]) for r in m["ledger"])

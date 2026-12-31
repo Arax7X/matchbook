@@ -69,3 +69,7 @@ When the bank export names its columns differently from the ledger, use `--bank-
 ```sh
 matchbook bank.csv ledger.csv --bank-date-column Booked --bank-date-format %d/%m/%Y
 ```
+
+## Markdown
+
+`--markdown` prints the open entries as a table to paste into a note.
