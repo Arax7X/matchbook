@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- References with accented or non-Latin letters are compared in full; before, `Å-1001` matched `Ä-1001`, and a reference in Cyrillic was treated as empty.
 - New options name the columns and date pattern of the bank CSV when they differ from the ledger.
 - An unreadable date now names the `--date-format` to use.
 - `--paid-out-column` and `--paid-in-column` read bank exports that have two amount columns instead of one.

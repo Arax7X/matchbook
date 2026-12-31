@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from datetime import date, datetime
@@ -26,7 +27,8 @@ def parse_amount(text: str, decimal: str = ".") -> Decimal:
 
 
 def _reference(text: str) -> str:
-    return re.sub(r"[^A-Z0-9]", "", text.upper())
+    # Every letter counts, not only A to Z: two Cyrillic references are two references.
+    return re.sub(r"[\W_]", "", unicodedata.normalize("NFC", text).upper())
 
 
 def parse_date(text: str, pattern: str = None) -> date:
@@ -209,7 +211,7 @@ def use_text(bank, ledger):
         if not text or _reference(row["reference"]) in every:
             continue
         found = [key for key, raw in known.items() if re.search(
-            rf"(?<![A-Za-z0-9])(?<![A-Za-z0-9][-/.]){re.escape(raw)}(?![-/.]?[A-Za-z0-9])",
+            rf"(?<![^\W_])(?<![^\W_][-/.]){re.escape(raw)}(?![-/.]?[^\W_])",
             text, re.IGNORECASE)]
         if len(found) == 1:
             row["reference"] = known[found[0]]
