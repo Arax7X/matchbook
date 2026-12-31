@@ -276,7 +276,9 @@ def match(bank, ledger, days: int = 3, tolerance: Decimal = Decimal(0)):
         payers = paying.get(reference, [])
         if len(ids) > 1 and len(payers) == 1:
             payment = open_bank[payers[0]]
-            if (sum(open_ledger[i]["amount"] for i in ids) == payment["amount"]
+            # A payment without a currency must not add 100 EUR to 200 USD.
+            if (len({open_ledger[i].get("currency") for i in ids} - {None}) < 2
+                    and sum(open_ledger[i]["amount"] for i in ids) == payment["amount"]
                     and all(near(payment, open_ledger[i]) for i in ids)):
                 close(payers[0], ids, "sum of entries with this reference")
 
