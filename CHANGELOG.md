@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Amounts with a narrow space between the thousands or a true minus sign are read.
 - A reference between the `/REMI/` style codes of Dutch MT940 statements is found.
 - References in the numbered `?20` parts of German MT940 statements are found; before, they stayed open.
 - A reference cut in two by the line length of an MT940 payment text is found again.

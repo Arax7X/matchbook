@@ -20,7 +20,8 @@ def parse_amount(text: str, decimal: str = ".") -> Decimal:
     """Read an amount strictly, so 1,23 is never silently read as 123."""
     thousands = "," if decimal == "." else "."
     t, d = re.escape(thousands), re.escape(decimal)
-    value = text.strip().replace("\u00a0", "").replace(" ", "")
+    # French exports put a narrow space between thousands, some others a true minus sign.
+    value = re.sub(r"[ \u00a0\u202f\u2009]", "", text.strip()).replace("\u2212", "-")
     if not re.fullmatch(rf"[+-]?(\d{{1,3}}({t}\d{{3}})+|\d+)({d}\d+)?", value):
         raise ValueError(f"not an amount with '{decimal}' as decimal sign: {text!r}")
     return Decimal(value.replace(thousands, "").replace(decimal, "."))
