@@ -136,6 +136,14 @@ def _mt940_balance(value):
 
 def _mt940_text(value):
     """The payment text of an :86: field."""
+    if re.match(r"\d{3}\?\d\d", value):
+        # German banks number the parts; 20-29 and 60-63 are one text, cut every 27 characters.
+        parts = re.split(r"\?(\d\d)", value.replace("\n", ""))
+        purpose = "".join(text for number, text in zip(parts[1::2], parts[2::2])
+                          if number[0] == "2" or number in ("60", "61", "62", "63"))
+        if purpose:
+            return re.sub(r"(EREF|KREF|MREF|CRED|DEBT|SVWZ|ABWA|ABWE|IBAN|BIC)\+",
+                          r" \1+", purpose).strip()
     # A line of the full 65 characters was cut there, maybe in the middle of a word.
     return "".join(line if len(line) >= 65 else line + " " for line in value.split("\n")).strip()
 

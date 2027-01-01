@@ -26,6 +26,14 @@ class Mt940TextTest(unittest.TestCase):
         first = first[-65:]
         self.assertEqual(found(first + "\n01 thank you"), "INV-001")
 
+    def test_german_numbered_parts(self):
+        self.assertEqual(found("166?00SEPA?20INV-001?32ACME GMBH"), "INV-001")
+        self.assertEqual(found("166?00SEPA?20SVWZ+Rechnung INV-?21001?32ACME"), "INV-001")
+        self.assertEqual(found("166?00SEPA?20EREF+INV-001?21SVWZ+Danke"), "INV-001")
+
+    def test_the_bank_code_is_not_payment_text(self):
+        self.assertEqual(text_of("166?20Rent?3010020030?31123456"), "Rent")
+
     def test_short_lines_stay_apart(self):
         self.assertEqual(text_of("Invoice INV-001\nthank you"), "Invoice INV-001 thank you")
 
