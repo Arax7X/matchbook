@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Tab-separated files, and files that start with a `sep=;` line, are read.
 - Redirected output on Windows no longer crashes on names with letters outside its codepage.
 - Cutting the output short, as with `| head`, no longer ends in an error.
 - Amounts with a narrow space between the thousands or a true minus sign are read.

@@ -56,13 +56,22 @@ def _in_minus_out(paid_out, paid_in, decimal):
     return (into or Decimal(0)) - abs(out or Decimal(0))
 
 
+def _separator(handle):
+    """(separator, lines to skip) for a CSV file, leaving it at the header line."""
+    first = handle.readline()
+    # Excel understands a first line such as "sep=;", and some exports write it.
+    said = re.fullmatch(r'"?sep=(.)"?\r?\n?', first, re.IGNORECASE)
+    if said:
+        return said[1], 1
+    handle.seek(0)
+    return max(",;\t", key=first.count), 0
+
+
 def read(path, date_column="date", amount_column="amount",
          reference_column="reference", decimal=".", date_format=None,
          currency_column=None, out_column=None, in_column=None):
     with open(path, newline="", encoding="utf-8-sig") as handle:
-        sample = handle.readline()
-        delimiter = ";" if sample.count(";") > sample.count(",") else ","
-        handle.seek(0)
+        delimiter, skipped = _separator(handle)
         reader = csv.DictReader(handle, delimiter=delimiter)
         names = [name.strip().lower() for name in reader.fieldnames or []]
         headers = dict(zip(names, reader.fieldnames or []))
@@ -80,7 +89,7 @@ def read(path, date_column="date", amount_column="amount",
         currency = headers.get((currency_column or "currency").lower())
         rows = []
         for row in reader:
-            line = reader.line_num
+            line = reader.line_num + skipped
             if not any((v or "").strip() for v in row.values() if isinstance(v, str)):
                 continue
             try:
