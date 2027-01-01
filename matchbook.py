@@ -36,8 +36,10 @@ def parse_date(text: str, pattern: str = None) -> date:
     text = text.strip()
     if pattern:
         return datetime.strptime(text, pattern).date()
+    # Database and spreadsheet exports often add a time, which says nothing here.
+    stamp = re.fullmatch(r"(\d{4}-\d{2}-\d{2})[ T]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?", text)
     try:
-        return date.fromisoformat(text)
+        return date.fromisoformat(stamp[1] if stamp else text)
     except ValueError:
         found = re.fullmatch(r"\d{1,2}([-/.])\d{1,2}\1\d{4}", text)
         hint = (f"; add --date-format %d{found[1]}%m{found[1]}%Y (day first) or "

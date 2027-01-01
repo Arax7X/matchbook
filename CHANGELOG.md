@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A date with a time, such as `2026-12-31 00:00:00`, is read.
 - Tab-separated files, and files that start with a `sep=;` line, are read.
 - Redirected output on Windows no longer crashes on names with letters outside its codepage.
 - Cutting the output short, as with `| head`, no longer ends in an error.
