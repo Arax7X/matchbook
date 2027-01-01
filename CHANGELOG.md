@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cutting the output short, as with `| head`, no longer ends in an error.
 - Amounts with a narrow space between the thousands or a true minus sign are read.
 - A reference between the `/REMI/` style codes of Dutch MT940 statements is found.
 - References in the numbered `?20` parts of German MT940 statements are found; before, they stayed open.
