@@ -265,6 +265,17 @@ def read_camt(path):
             raise ValueError("the file holds more than one currency; split it first")
     except ValueError as error:
         raise ValueError(f"{path}: {error}") from None
+    for statement in statements:
+        balances = {}
+        for balance in statement.findall("Bal"):
+            value = _text(balance, "Amt")
+            if re.fullmatch(r"[0-9]+(\.[0-9]+)?", value):
+                sign = -1 if _text(balance, "CdtDbtInd") == "DBIT" else 1
+                balances[_text(balance, "Tp/CdOrPrtry/Cd")] = Decimal(value) * sign
+        moved = sum((Decimal(_text(e, "Amt")) * (1 if _text(e, "CdtDbtInd") == "CRDT" else -1)
+                     for e in statement.findall("Ntry") if _text(e, "Sts/Cd", "Sts") == "BOOK"),
+                    Decimal(0))
+        _warn_balance(path, balances.get("OPBD"), moved, balances.get("CLBD"))
     if skipped:
         print(f"matchbook: left out {skipped} entry(ies) that are not booked yet", file=sys.stderr)
     return rows
