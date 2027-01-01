@@ -111,8 +111,9 @@ def is_xml(path) -> bool:
 
 def is_mt940(path) -> bool:
     with open(path, "rb") as handle:
-        start = handle.read(200)
-    return start.lstrip(b"\xef\xbb\xbf\r\n ").startswith((b":20:", b"{1:"))
+        start = handle.read(200).lstrip(b"\xef\xbb\xbf\r\n ")
+    # Some banks put their own lines first, such as ":940:" or a BIC.
+    return start.startswith((b":20:", b"{1:")) or b"\n:20:" in start
 
 
 # Value date, optional booking date, debit/credit mark, amount, type code, references.
