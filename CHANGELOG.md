@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A reference cut in two by the line length of an MT940 payment text is found again.
 - MT940 files that start with the bank's own lines, such as `:940:` or a BIC, are recognised instead of being read as CSV.
 - A missing entry in a camt.053 statement is warned about.
 - A missing line in an MT940 statement is warned about.

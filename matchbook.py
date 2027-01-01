@@ -134,6 +134,12 @@ def _mt940_balance(value):
     return Decimal(found[2].replace(",", ".")) * (1 if found[1] == "C" else -1)
 
 
+def _mt940_text(value):
+    """The payment text of an :86: field."""
+    # A line of the full 65 characters was cut there, maybe in the middle of a word.
+    return "".join(line if len(line) >= 65 else line + " " for line in value.split("\n")).strip()
+
+
 def read_mt940(path):
     """Entries of an MT940 statement: money in is positive."""
     with open(path, "rb") as handle:
@@ -172,7 +178,7 @@ def read_mt940(path):
                 _warn_balance(path, opening, moved, _mt940_balance(value))
                 opening = None
             elif tag == "86" and previous == "61":
-                rows[-1]["text"] = " ".join(value.split("\n")).strip()
+                rows[-1]["text"] = _mt940_text(value)
             previous = tag
         if not accounts:
             raise ValueError("this file is not an MT940 statement")
