@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A missing line in an MT940 statement is warned about.
 - --markdown prints the open entries as a table.
 - MT940 bank statements can be used as the bank side.
 - A payment without a currency is no longer matched to the sum of ledger lines in different currencies.

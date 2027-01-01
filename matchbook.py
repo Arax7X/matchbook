@@ -119,6 +119,20 @@ def is_mt940(path) -> bool:
 MT940_LINE = re.compile(r"(\d{6})(\d{4})?(R?[CD])[A-Z]?(\d+,\d*)[A-Z][A-Z0-9]{3}([^\n]*)")
 
 
+def _warn_balance(path, opening, moved, closing):
+    """Say so when a statement's entries do not lead from its opening to its closing balance."""
+    if opening is not None and closing is not None and opening + moved != closing:
+        print(f"matchbook: {path}: the entries do not add up: opening {opening} plus {moved} "
+              f"is not the closing {closing}; lines may be missing", file=sys.stderr)
+
+
+def _mt940_balance(value):
+    found = re.match(r"([CD])\d{6}[A-Z]{3}(\d+,\d*)", value)
+    if not found:
+        return None
+    return Decimal(found[2].replace(",", ".")) * (1 if found[1] == "C" else -1)
+
+
 def read_mt940(path):
     """Entries of an MT940 statement: money in is positive."""
     with open(path, "rb") as handle:
@@ -127,6 +141,7 @@ def read_mt940(path):
     fields = re.findall(r"^:(\d\d[A-Z]?):(.*?)(?=^:\d\d[A-Z]?:|^-\}?\s*$|\Z)", text, re.M | re.S)
     rows, currencies, accounts = [], set(), set()
     previous = None
+    opening, moved = None, Decimal(0)
     try:
         for tag, value in fields:
             value = value.strip("\n")
@@ -134,6 +149,7 @@ def read_mt940(path):
                 accounts.add(value.strip())
             elif tag in ("60F", "60M"):
                 currencies.add(value[7:10])
+                opening, moved = _mt940_balance(value), Decimal(0)
             elif tag == "61":
                 line = MT940_LINE.match(value)
                 if not line:
@@ -150,6 +166,10 @@ def read_mt940(path):
                              "amount": Decimal(amount.replace(",", ".")) * sign,
                              "reference": "" if reference.upper() == "NONREF" else reference,
                              "text": "", "currency": ""})
+                moved += rows[-1]["amount"]
+            elif tag in ("62F", "62M"):
+                _warn_balance(path, opening, moved, _mt940_balance(value))
+                opening = None
             elif tag == "86" and previous == "61":
                 rows[-1]["text"] = " ".join(value.split("\n")).strip()
             previous = tag
