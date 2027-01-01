@@ -34,6 +34,10 @@ class Mt940TextTest(unittest.TestCase):
     def test_the_bank_code_is_not_payment_text(self):
         self.assertEqual(text_of("166?20Rent?3010020030?31123456"), "Rent")
 
+    def test_dutch_codes(self):
+        self.assertEqual(found("/TRTP/SEPA/IBAN/NL00X/REMI/INV-001/EREF/NOTPROVIDED"), "INV-001")
+        self.assertEqual(found("/EREF/x//REMI/USTD//INV-001/"), "INV-001")
+
     def test_short_lines_stay_apart(self):
         self.assertEqual(text_of("Invoice INV-001\nthank you"), "Invoice INV-001 thank you")
 

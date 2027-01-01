@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A reference between the `/REMI/` style codes of Dutch MT940 statements is found.
 - References in the numbered `?20` parts of German MT940 statements are found; before, they stayed open.
 - A reference cut in two by the line length of an MT940 payment text is found again.
 - MT940 files that start with the bank's own lines, such as `:940:` or a BIC, are recognised instead of being read as CSV.

@@ -145,7 +145,12 @@ def _mt940_text(value):
             return re.sub(r"(EREF|KREF|MREF|CRED|DEBT|SVWZ|ABWA|ABWE|IBAN|BIC)\+",
                           r" \1+", purpose).strip()
     # A line of the full 65 characters was cut there, maybe in the middle of a word.
-    return "".join(line if len(line) >= 65 else line + " " for line in value.split("\n")).strip()
+    text = "".join(line if len(line) >= 65 else line + " " for line in value.split("\n")).strip()
+    if text.startswith("/"):
+        # Dutch banks mark the parts with codes; a code is not part of the reference next to it.
+        text = re.sub(r"/(?:TRTP|IBAN|BIC|NAME|REMI|USTD|STRD|EREF|KREF|MARF|CSID|ORDP|BENM|CNTP|PURP)"
+                      r"(?=/|$)/*", " ", text).strip(" /")
+    return text
 
 
 def read_mt940(path):
