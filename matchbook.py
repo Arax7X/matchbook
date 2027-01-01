@@ -22,6 +22,8 @@ def parse_amount(text: str, decimal: str = ".") -> Decimal:
     t, d = re.escape(thousands), re.escape(decimal)
     # French exports put a narrow space between thousands, some others a true minus sign.
     value = re.sub(r"[ \u00a0\u202f\u2009]", "", text.strip()).replace("\u2212", "-")
+    # SAP and other systems write the minus after the number.
+    value = re.sub(r"^([^+-]+)-$", r"-\1", value)
     if not re.fullmatch(rf"[+-]?(\d{{1,3}}({t}\d{{3}})+|\d+)({d}\d+)?", value):
         raise ValueError(f"not an amount with '{decimal}' as decimal sign: {text!r}")
     return Decimal(value.replace(thousands, "").replace(decimal, "."))
