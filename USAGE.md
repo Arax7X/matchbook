@@ -70,6 +70,18 @@ When the bank export names its columns differently from the ledger, use `--bank-
 matchbook bank.csv ledger.csv --bank-date-column Booked --bank-date-format %d/%m/%Y
 ```
 
+## Debit and credit column
+
+Some banks give every amount without a minus and say in a second column which way it went. Name
+that column with `--bank-direction-column`:
+
+```sh
+matchbook bank.csv ledger.csv --bank-direction-column "Debit/Credit"
+```
+
+`Debit`, `DR`, `D`, `DBIT` and `out` make the amount negative; `Credit`, `CR`, `C`, `CRDT` and `in`
+keep it positive. Anything else stops the run.
+
 ## Markdown
 
 `--markdown` prints the open entries as a table to paste into a note.

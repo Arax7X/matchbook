@@ -62,6 +62,23 @@ def _in_minus_out(paid_out, paid_in, decimal):
     return (into or Decimal(0)) - abs(out or Decimal(0))
 
 
+# What banks write in the column that says which way an amount went.
+MONEY_OUT = {"debit", "dr", "d", "dbit", "out"}
+MONEY_IN = {"credit", "cr", "c", "crdt", "in"}
+
+
+def _with_direction(amount, mark):
+    """The amount with the sign that a debit or credit column gives it."""
+    word = (mark or "").strip().lower().rstrip(".")
+    if word in MONEY_OUT:
+        return -abs(amount)
+    if word not in MONEY_IN:
+        raise ValueError(f"not a debit or credit mark: {mark!r}")
+    if amount < 0:
+        raise ValueError(f"a negative amount marked {mark.strip()!r}; check the file")
+    return amount
+
+
 def _separator(handle):
     """(separator, lines to skip) for a CSV file, leaving it at the header line."""
     first = handle.readline()
@@ -75,7 +92,7 @@ def _separator(handle):
 
 def read(path, date_column="date", amount_column="amount",
          reference_column="reference", decimal=".", date_format=None,
-         currency_column=None, out_column=None, in_column=None):
+         currency_column=None, out_column=None, in_column=None, direction_column=None):
     with open(path, newline="", encoding="utf-8-sig") as handle:
         delimiter, skipped = _separator(handle)
         reader = csv.DictReader(handle, delimiter=delimiter)
@@ -85,7 +102,7 @@ def read(path, date_column="date", amount_column="amount",
         split = bool(out_column and in_column and amount_column.lower() not in headers
                      and (out_column.lower() in headers or in_column.lower() in headers))
         amounts = (out_column, in_column) if split else (amount_column,)
-        wanted = (date_column, *amounts, reference_column, currency_column)
+        wanted = (date_column, *amounts, reference_column, currency_column, direction_column)
         twice = [c for c in wanted if c and names.count(c.lower()) > 1]
         if twice:
             raise ValueError(f"{path}: column appears twice: {', '.join(twice)}")
@@ -111,6 +128,9 @@ def read(path, date_column="date", amount_column="amount",
                     if split else parse_amount(row[headers[amount_column.lower()]] or "", decimal),
                     "reference": (row[headers[reference_column.lower()]] or "").strip(),
                 })
+                if direction_column:
+                    rows[-1]["amount"] = _with_direction(
+                        rows[-1]["amount"], row[headers[direction_column.lower()]])
                 code = (row[currency] or "").strip().upper() if currency else ""
                 if code:
                     rows[-1]["currency"] = code
@@ -494,6 +514,8 @@ def main(argv=None):
     for name, what in (("date-column", "date column"), ("amount-column", "amount column"),
                        ("reference-column", "reference column"), ("date-format", "date pattern")):
         parser.add_argument(f"--bank-{name}", metavar="NAME", help=f"{what} of the bank CSV, if it differs")
+    parser.add_argument("--bank-direction-column", metavar="HEADER",
+                        help="column of the bank CSV that says debit or credit, when amounts have no minus")
     args = parser.parse_args(argv)
     if not args.tolerance.is_finite() or args.tolerance < 0:
         parser.error("--tolerance must be a positive amount")
@@ -505,6 +527,8 @@ def main(argv=None):
                args.date_format, args.currency_column, args.paid_out_column, args.paid_in_column)
     try:
         entries = read(args.ledger, *columns)
+        if args.bank_direction_column and (is_xml(args.bank) or is_mt940(args.bank)):
+            raise ValueError("--bank-direction-column is only for a CSV bank file")
         if is_xml(args.bank):
             statement = read_camt(args.bank)
             use_text(statement, entries)
@@ -515,7 +539,8 @@ def main(argv=None):
             statement = read(args.bank, args.bank_date_column or args.date_column,
                              args.bank_amount_column or args.amount_column,
                              args.bank_reference_column or args.reference_column, args.decimal,
-                             args.bank_date_format or args.date_format, *columns[5:])
+                             args.bank_date_format or args.date_format, *columns[5:],
+                             direction_column=args.bank_direction_column)
         matches, bank, ledger = match(statement, entries, args.days, args.tolerance)
         for flag, target in (("--open-csv", args.open_csv), ("--matched-csv", args.matched_csv)):
             if target and any(os.path.exists(target) and os.path.samefile(target, source)

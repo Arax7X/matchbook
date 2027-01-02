@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--bank-direction-column` reads banks that mark each amount as debit or credit instead of using a minus.
 - An amount in brackets, such as `(125.00)`, is read as negative.
 - An amount with the minus after it, such as `5.00-`, is read.
 - A date with a time, such as `2026-12-31 00:00:00`, is read.
