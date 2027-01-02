@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--github` is refused together with `--json` or `--markdown`, which it would have spoiled.
 - `--github` marks open entries in a GitHub Actions run.
 - `--until` reports the position at a cut-off date.
 - `--bank-direction-column` reads banks that mark each amount as debit or credit instead of using a minus.
