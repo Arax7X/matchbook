@@ -504,6 +504,8 @@ def main(argv=None):
                         help="for a CSV with money out and in in two columns instead of one amount")
     parser.add_argument("--paid-in-column", metavar="HEADER")
     parser.add_argument("--currency-column", help="header of the currency column (default: currency)")
+    parser.add_argument("--until", type=date.fromisoformat, metavar="YYYY-MM-DD",
+                        help="leave out everything dated after this day, such as at month end")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--markdown", action="store_true", help="the open entries as a table")
     parser.add_argument("--summary", action="store_true", help="print counts and totals only")
@@ -541,7 +543,13 @@ def main(argv=None):
                              args.bank_reference_column or args.reference_column, args.decimal,
                              args.bank_date_format or args.date_format, *columns[5:],
                              direction_column=args.bank_direction_column)
+        if args.until:
+            # A payment a few days after the cut-off may still settle an entry from before it.
+            entries = [r for r in entries if r["date"] <= args.until]
+            statement = [r for r in statement if (r["date"] - args.until).days <= args.days]
         matches, bank, ledger = match(statement, entries, args.days, args.tolerance)
+        if args.until:
+            bank = [r for r in bank if r["date"] <= args.until]
         for flag, target in (("--open-csv", args.open_csv), ("--matched-csv", args.matched_csv)):
             if target and any(os.path.exists(target) and os.path.samefile(target, source)
                               for source in (args.bank, args.ledger)):
