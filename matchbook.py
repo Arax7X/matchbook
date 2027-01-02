@@ -488,6 +488,19 @@ def _money(text):
     return value
 
 
+def annotation(source, row):
+    """One warning on the line of the file that holds an open entry."""
+    def escape(text, extra=""):
+        for old, new in [("%", "%25"), ("\r", "%0D"), ("\n", "%0A")] + [(c, f"%{ord(c):02X}") for c in extra]:
+            text = text.replace(old, new)
+        return text
+
+    # Only a CSV row is a line of its file; in XML and MT940 the number counts entries.
+    line = "" if row.get("unit") == "entry" else f",line={row['line']}"
+    money = f"{row['amount']} {row.get('currency') or ''}".strip()
+    return f"::warning file={escape(source, ':,')}{line}::open: {escape(money + ' ' + row['reference'])}"
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="matchbook", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -507,6 +520,7 @@ def main(argv=None):
     parser.add_argument("--until", type=date.fromisoformat, metavar="YYYY-MM-DD",
                         help="leave out everything dated after this day, such as at month end")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--github", action="store_true", help="mark open entries in a GitHub Actions run")
     parser.add_argument("--markdown", action="store_true", help="the open entries as a table")
     parser.add_argument("--summary", action="store_true", help="print counts and totals only")
     parser.add_argument("--tolerance", type=_money, default=Decimal(0),
@@ -564,6 +578,10 @@ def main(argv=None):
     except (OSError, ValueError, csv.Error) as error:
         print(f"matchbook: {error}", file=sys.stderr)
         return 2
+    if args.github:
+        for source, rows in ((args.bank, bank), (args.ledger, ledger)):
+            for r in rows:
+                print(annotation(source, r))
     if args.json:
         print(json.dumps({"matches": matches, "unmatched_bank": bank,
                           "unmatched_ledger": ledger}, indent=2, default=str))

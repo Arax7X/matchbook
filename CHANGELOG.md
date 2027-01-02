@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `--github` marks open entries in a GitHub Actions run.
 - `--until` reports the position at a cut-off date.
 - `--bank-direction-column` reads banks that mark each amount as debit or credit instead of using a minus.
 - An amount in brackets, such as `(125.00)`, is read as negative.
