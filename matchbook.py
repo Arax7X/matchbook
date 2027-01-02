@@ -535,6 +535,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not args.tolerance.is_finite() or args.tolerance < 0:
         parser.error("--tolerance must be a positive amount")
+    if args.github and (args.json or args.markdown):
+        parser.error("--github cannot be combined with --json or --markdown")
     if args.days < 0:
         parser.error("--days cannot be negative")
     if bool(args.paid_out_column) != bool(args.paid_in_column):
